@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.tmp/
+.cache/
+.parcel-cache/
+.turbo/
+.next/
+coverage/
+test-results/
+playwright-report/
+
+# env files
+.env
+.env.*
+
+# IDE
+.DS_Store
+.vscode/
+.idea/
+
+# build artifacts
+*.tgz
+

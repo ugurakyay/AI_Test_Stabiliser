@@ -1,0 +1,44 @@
+{
+  "name": "@healerapp/agent",
+  "version": "1.0.0",
+  "description": "A self-healing Playwright locator system with AST/Dom accessibility/LLM healing and a runtime wrapper.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "test:unit": "jest --testPathPatterns=tests/unit",
+    "test:e2e": "playwright test --config=playwright.config.healer.ts",
+    "lint": "eslint \"src/**/*.{ts,tsx}\" \"eslint-rules/**/*.js\" --max-warnings=0",
+    "build": "npm run lint && tsc",
+    "start": "ts-node src/index.ts",
+    "ast:extract": "ts-node src/ast/ast-cli.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^25.5.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@typescript-eslint/eslint-plugin": "^8.58.0",
+    "@typescript-eslint/parser": "^8.58.0",
+    "eslint": "^10.1.0",
+    "eslint-plugin-local-rules": "^3.0.2",
+    "jest": "^30.3.0",
+    "ts-jest": "^29.4.9",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.2"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.82.0",
+    "@playwright/test": "^1.50.0",
+    "@tanstack/react-query": "^5.96.1",
+    "playwright": "^1.50.0",
+    "recharts": "^3.8.1",
+    "ts-morph": "^24.0.0"
+  }
+}
