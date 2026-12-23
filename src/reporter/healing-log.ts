@@ -11,16 +11,15 @@ export interface HealingEntry {
   healed: string | null;
   confidence: number;
   strategy: HealingStrategy;
-  autoApplied: boolean; // true only if confidence >= 0.85
+  autoApplied: boolean; // true only if the healed selector was used
+  reason?: string; // why a suggestion was held for review
 }
 
 export class HealingLogger {
   private readonly entries: HealingEntry[] = [];
 
   public log(entry: HealingEntry): void {
-    const autoApplied = entry.confidence >= 0.85;
-    const normalized: HealingEntry = { ...entry, autoApplied };
-    this.entries.push(normalized);
+    this.entries.push({ ...entry });
   }
 
   public async flush(outputPath: string): Promise<void> {

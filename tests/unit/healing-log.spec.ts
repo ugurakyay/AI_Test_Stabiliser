@@ -53,3 +53,22 @@ test("flush merges with existing file", async () => {
   expect(arr).toHaveLength(2);
 });
 
+
+test("logger keeps the caller's autoApplied decision", async () => {
+  const logger = new HealingLogger();
+  logger.log({
+    timestamp: "",
+    testFile: "",
+    original: "x",
+    healed: "y",
+    confidence: 0.95,
+    strategy: "llm",
+    autoApplied: false,
+    reason: "needs review"
+  });
+
+  await logger.flush(TMP);
+  const [entry] = JSON.parse(readFileSync(TMP, { encoding: "utf8" }));
+  expect(entry.autoApplied).toBe(false);
+  expect(entry.reason).toBe("needs review");
+});

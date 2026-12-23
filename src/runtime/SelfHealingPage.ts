@@ -9,8 +9,7 @@ class CloudHealingLogger extends HealingLogger {
   // Fire-and-forget: never crash the test run.
   public override log(entry: HealingEntry): void {
     super.log(entry);
-    const autoApplied = entry.confidence >= 0.85;
-    void reportHealing({ ...entry, autoApplied }).catch(() => {});
+    void reportHealing(entry).catch(() => {});
   }
 }
 
