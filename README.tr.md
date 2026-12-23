@@ -11,10 +11,10 @@ Bir Playwright locator başarısız olduğunda, healing pipeline dört stratejiy
 Kırılan selector metnini sayfadaki tüm görünür metin düğümleriyle Levenshtein mesafesi kullanarak karşılaştırır. Benzerlik 0.80'in üzerindeyse düzeltme otomatik olarak uygulanır.
 
 **Katman 2 — DOM erişilebilirlik ağacı karşılaştırması**
-Sayfanın erişilebilirlik ağacını yakalar ve her düğümü kırılan locator'ın amacına (rol, isim, ARIA öznitelikleri, konum) göre puanlar. Güven skoru 0.85'in üzerindeyse otomatik uygulanır; 0.65 ile 0.85 arasındaysa insan incelemesi için kaydedilir.
+Sayfanın erişilebilirlik ağacını yakalar ve her düğümü kırılan locator'ın amacına (rol, isim, ARIA öznitelikleri, konum) göre puanlar. Güven skoru 0.85'in üzerindeyse otomatik uygulanır; 0.65 ile 0.85 arasındaysa insan incelemesi için kaydedilir ama **uygulanmaz**; test yine başarısız olur.
 
 **Katman 3 — LLM desteği**
-Kırılan selector, DOM anlık görüntüsü ve test bağlamını Anthropic API üzerinden Claude'a gönderir. Önerilen selector kabul edilmeden önce canlı DOM'da doğrulanır. LLM sonuçları her zaman insan incelemesi gerektirir.
+Kırılan selector, DOM anlık görüntüsü ve test bağlamını Anthropic API üzerinden Claude'a gönderir. Önerilen selector kabul edilmeden önce canlı DOM'da doğrulanır. LLM sonuçları her zaman insan incelemesi gerektirir: kaydedilir, uygulanmaz.
 
 **Katman 4 — Manuel**
 Hiçbir şey işe yaramazsa, hata `healing-report.json` dosyasına `strategy: "manual"` olarak kaydedilir; böylece kendiniz bulup düzeltebilirsiniz.
@@ -103,21 +103,26 @@ Her healing denemesi buraya kaydedilir. Örnek kayıt:
 | Alan | Açıklama |
 |---|---|
 | `original` | Testte yazıldığı haliyle kırılan selector |
-| `healed` | Yeni selector; healing başarısız olursa `null` |
+| `healed` | Yeni veya önerilen selector; hiçbir şey bulunamazsa `null` |
 | `confidence` | Kazanan stratejinin 0–1 arası güven skoru |
 | `strategy` | `fuzzy-text`, `dom-diff`, `llm` veya `manual` |
-| `autoApplied` | İnsan incelemesi olmadan uygulandıysa `true` |
+| `autoApplied` | Düzeltme uygulandıysa `true`; `false` ise yalnızca kaydedildi |
+| `reason` | Önerinin neden incelemeye bırakıldığı (varsa) |
 
 ---
 ## Otomatik uygulama kuralları
 
 Sistem aşağıdaki durumlarda düzeltmeyi otomatik olarak uygulamaz:
 
-- Güven skoru 0.65'in altındaysa
-- İki aday neredeyse eşit puana sahipse (fark < 0.05)
-- Test dosyası adı şunları içeriyorsa: `payment`, `checkout`, `auth`, `login`, `stripe`
-- LLM önerisi canlı DOM'da bulunamıyorsa
-- Aynı selector 3'ten fazla kez healing denemesinde başarısız olduysa (daha derin bir sorun olduğunu gösterir)
+- Erişilebilirlik ağacı güven skoru 0.85'in altındaysa
+- Erişilebilirlik ağacı adayının rolü farklıysa veya isim benzerliği 0.6'nın altındaysa
+- Erişilebilirlik ağacındaki iki aday neredeyse eşit puana sahipse (fark < 0.05)
+- Öneri LLM'den geldiyse
+
+Planlanan, **henüz uygulanmamış** kurallar:
+
+- Test dosyası adı `payment`, `checkout`, `auth`, `login` veya `stripe` içeriyorsa otomatik uygulamama
+- Aynı selector 3'ten fazla kez healing denemesinde başarısız olduysa otomatik uygulamama
 
 ---
 ## ESLint kuralı

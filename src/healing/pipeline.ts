@@ -1,10 +1,39 @@
 import type { TextLocatorCandidate } from "../ast/ast-types";
 import { healTextLocator, type HealResult } from "./text-healer";
 import { captureSnapshot } from "../dom/snapshot";
-import { rankCandidates } from "../dom/scorer";
+import { isSameElement, rankCandidates, type ScoredNode } from "../dom/scorer";
 import { suggestFix } from "../llm/client";
 import { validateSelector } from "../runtime/validator";
 
+const AUTO_APPLY_THRESHOLD = 0.85;
+const REVIEW_THRESHOLD = 0.65;
+const MIN_MARGIN = 0.05;
+
+/** Why the top DOM candidate must not be applied, or null when it may be. */
+function reviewReason(
+  ranked: readonly ScoredNode[],
+  candidate: TextLocatorCandidate
+): string | null {
+  const [top, runnerUp] = ranked;
+  if (!isSameElement(top.node, candidate)) {
+    return "role or accessible name differs too much from the stored locator";
+  }
+  if (top.confidence < AUTO_APPLY_THRESHOLD) {
+    return `confidence is below ${AUTO_APPLY_THRESHOLD}`;
+  }
+  if (
+    runnerUp !== undefined &&
+    top.confidence - runnerUp.confidence < MIN_MARGIN
+  ) {
+    return `runner-up is within ${MIN_MARGIN}`;
+  }
+  return null;
+}
+
+/**
+ * Returns a selector only when the heal may be applied. Suggestions that need
+ * review are logged and null is returned, so they never let a test pass.
+ */
 export async function healLocator(
   candidate: TextLocatorCandidate,
   page: import("@playwright/test").Page,
@@ -27,7 +56,7 @@ export async function healLocator(
       healed: fuzzy.healed,
       confidence: fuzzy.confidence,
       strategy: fuzzy.strategy,
-      autoApplied: fuzzy.confidence >= 0.85
+      autoApplied: true
     });
 
     return fuzzy.healed;
@@ -38,34 +67,20 @@ export async function healLocator(
   const ranked = rankCandidates(snapshot, candidate);
   const top = ranked[0];
 
-  if (top !== undefined) {
-    if (top.confidence >= 0.85) {
-      logger.log({
-        timestamp: new Date().toISOString(),
-        testFile: candidate.filePath,
-        original: candidate.selectorText,
-        healed: top.selector,
-        confidence: top.confidence,
-        strategy: "dom-diff",
-        autoApplied: true
-      });
+  if (top !== undefined && top.confidence >= REVIEW_THRESHOLD) {
+    const reason = reviewReason(ranked, candidate);
+    logger.log({
+      timestamp: new Date().toISOString(),
+      testFile: candidate.filePath,
+      original: candidate.selectorText,
+      healed: top.selector,
+      confidence: top.confidence,
+      strategy: "dom-diff",
+      autoApplied: reason === null,
+      ...(reason === null ? {} : { reason })
+    });
 
-      return top.selector;
-    }
-
-    if (top.confidence >= 0.65) {
-      logger.log({
-        timestamp: new Date().toISOString(),
-        testFile: candidate.filePath,
-        original: candidate.selectorText,
-        healed: top.selector,
-        confidence: top.confidence,
-        strategy: "dom-diff",
-        autoApplied: false
-      });
-
-      return top.selector;
-    }
+    return reason === null ? top.selector : null;
   }
 
   // 3. LLM fallback using Anthropic API.
@@ -97,10 +112,11 @@ export async function healLocator(
       healed: llmResult.healed,
       confidence: llmResult.confidence,
       strategy: "llm",
-      autoApplied: false
+      autoApplied: false,
+      reason: "LLM suggestions always need review"
     });
 
-    return llmResult.healed;
+    return null;
   }
 
   // 4. Nothing worked.

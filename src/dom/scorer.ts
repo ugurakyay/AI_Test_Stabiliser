@@ -64,37 +64,75 @@ function levenshteinSimilarity(a: string, b: string): number {
   return denom === 0 ? 0 : 1 - distance / denom;
 }
 
+const ROLE_WEIGHT = 0.4;
+const NAME_WEIGHT = 0.3;
+const EXACT_NAME_WEIGHT = 0.1;
+const TEST_ID_WEIGHT = 0.2;
+
+/** Minimum name similarity for a node to count as the stored element. */
+export const NAME_SIMILARITY_FLOOR = 0.6;
+
+function normalizeText(value: string | undefined): string {
+  return (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function storedTestId(candidate: TextLocatorCandidate): string | undefined {
+  return candidate.kind === "getByTestId"
+    ? candidate.selectorText.trim()
+    : undefined;
+}
+
+/**
+ * True when the node has the stored role and an equal or similar name.
+ * Containment alone is not enough: "Save" is contained in "Don't save".
+ */
+export function isSameElement(
+  node: AXNode,
+  candidate: TextLocatorCandidate
+): boolean {
+  const role = normalizeText(candidate.roleArg);
+  if (role.length === 0 || normalizeText(node.role) !== role) {
+    return false;
+  }
+
+  const storedName = normalizeText(candidate.nameArg ?? candidate.selectorText);
+  return (
+    levenshteinSimilarity(normalizeText(node.name), storedName) >=
+    NAME_SIMILARITY_FLOOR
+  );
+}
+
 function computeScore(treeNode: AXNode, candidate: TextLocatorCandidate): number {
   let score = 0;
 
-  const roleArg = candidate.roleArg?.trim();
-  const candidateRole = roleArg !== undefined ? roleArg.toLowerCase() : undefined;
-
-  const nodeRole = treeNode.role.trim().toLowerCase();
-  if (candidateRole !== undefined && candidateRole.length > 0) {
-    if (nodeRole === candidateRole) {
-      score += 0.4;
-    }
+  const role = normalizeText(candidate.roleArg);
+  if (role.length > 0 && normalizeText(treeNode.role) === role) {
+    score += ROLE_WEIGHT;
   }
 
-  const nodeName = treeNode.name?.trim() ?? "";
-  const selectorText = candidate.selectorText.trim();
-  const textSim = levenshteinSimilarity(nodeName, selectorText);
-  score += 0.3 * textSim;
+  const nodeName = normalizeText(treeNode.name);
+  score +=
+    NAME_WEIGHT *
+    levenshteinSimilarity(nodeName, normalizeText(candidate.selectorText));
 
-  const testId = treeNode.testId?.trim();
-  if (testId !== undefined && testId.length > 0) {
-    score += 0.2;
+  const nameArg = normalizeText(candidate.nameArg);
+  if (nameArg.length > 0 && nodeName === nameArg) {
+    score += EXACT_NAME_WEIGHT;
   }
 
-  const nameArg = candidate.nameArg?.trim();
-  if (nameArg !== undefined && nameArg.length > 0) {
-    if (treeNode.name !== undefined && treeNode.name === nameArg) {
-      score += 0.1;
-    }
+  // Having a test id says nothing about identity; only a matching one does.
+  const testId = storedTestId(candidate);
+  if (testId !== undefined && treeNode.testId?.trim() === testId) {
+    score += TEST_ID_WEIGHT;
   }
 
-  return score;
+  // Role locators carry no test id, so scale by what they can actually score.
+  // An exact role + name match is then 1.0 instead of 0.8.
+  if (role.length > 0 && nameArg.length > 0) {
+    score /= ROLE_WEIGHT + NAME_WEIGHT + EXACT_NAME_WEIGHT;
+  }
+
+  return Math.min(1, score);
 }
 
 function walkTree(

@@ -11,10 +11,10 @@ When a Playwright locator fails, the healing pipeline runs through four strategi
 Compares the broken selector text against all visible text nodes on the page using Levenshtein distance. If similarity is above 0.80, the fix is applied automatically.
 
 **Layer 2 — DOM accessibility tree diffing**
-Captures the page's accessibility tree and scores every node against the broken locator's intent (role, name, ARIA attributes, position). A confidence above 0.85 applies automatically; between 0.65 and 0.85 it logs for human review.
+Captures the page's accessibility tree and scores every node against the broken locator's intent (role, name, ARIA attributes, position). A confidence above 0.85 applies automatically; between 0.65 and 0.85 it is logged for human review and **not** applied, so the test still fails.
 
 **Layer 3 — LLM fallback**
-Sends the broken selector, DOM snapshot, and test context to Claude via the Anthropic API. The suggested selector is validated against the live DOM before being accepted. LLM results always require human review.
+Sends the broken selector, DOM snapshot, and test context to Claude via the Anthropic API. The suggested selector is validated against the live DOM before being accepted. LLM results always require human review: they are logged, never applied.
 
 **Layer 4 — Manual**
 If nothing works, the failure is logged to `healing-report.json` with `strategy: "manual"` so you can find and fix it yourself.
@@ -102,21 +102,26 @@ Every healing attempt is logged here. Example entry:
 | Field | Description |
 |---|---|
 | `original` | The broken selector as written in the test |
-| `healed` | The replacement selector, or `null` if healing failed |
+| `healed` | The replacement or suggested selector, or `null` if nothing was found |
 | `confidence` | 0–1 score from the winning strategy |
 | `strategy` | `fuzzy-text`, `dom-diff`, `llm`, or `manual` |
-| `autoApplied` | `true` if the fix was applied without human review |
+| `autoApplied` | `true` if the fix was applied; `false` means it was only logged |
+| `reason` | Why a suggestion was held for review (only when there is one) |
 
 ---
 ## Auto-apply rules
 
 The system never auto-applies a fix when:
 
-- Confidence is below 0.65
-- Two candidates have nearly equal scores (difference < 0.05)
-- The test file name contains: `payment`, `checkout`, `auth`, `login`, `stripe`
-- The LLM suggestion cannot be found in the live DOM
-- The same selector has failed healing more than 3 times (likely a deeper issue)
+- The accessibility-tree confidence is below 0.85
+- The accessibility-tree candidate has a different role, or its name similarity is below 0.6
+- Two accessibility-tree candidates have nearly equal scores (difference < 0.05)
+- The suggestion came from the LLM
+
+Planned, **not implemented yet**:
+
+- Never auto-apply when the test file name contains `payment`, `checkout`, `auth`, `login` or `stripe`
+- Never auto-apply when the same selector has failed healing more than 3 times
 
 ---
 ## ESLint rule
