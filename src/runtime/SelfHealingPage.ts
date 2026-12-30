@@ -3,6 +3,7 @@ import { HealingLogger, type HealingEntry } from "../reporter/healing-log";
 import { healLocator } from "../healing/pipeline";
 import { extractLocatorsFromString } from "../ast/ast-extractor";
 import { reportHealing } from "../cloud/client";
+import { resolveSelector } from "./validator";
 
 class CloudHealingLogger extends HealingLogger {
   // Ensure we forward healing decisions to the healer-cloud SaaS.
@@ -39,33 +40,7 @@ export class SelfHealingPage {
         return this.page.locator(selector);
       }
 
-      const healedCandidate = extractLocatorsFromString(healed);
-      if (healedCandidate === null) {
-        return this.page.locator(healed);
-      }
-
-      switch (healedCandidate.kind) {
-        case "getByText":
-          return this.page.getByText(healedCandidate.selectorText);
-        case "getByTestId":
-          return this.page.getByTestId(healedCandidate.selectorText);
-        case "getByLabel":
-          return this.page.getByLabel(healedCandidate.selectorText);
-        case "getByRole": {
-          const role = healedCandidate.roleArg;
-          const name = healedCandidate.nameArg;
-          if (role === undefined || name === undefined) {
-            return this.page.locator(healedCandidate.selectorText);
-          }
-          const roleArg = role as Parameters<Page["getByRole"]>[0];
-          return this.page.getByRole(roleArg, { name });
-        }
-        case "css":
-        case "locator":
-          return this.page.locator(healedCandidate.selectorText);
-        default:
-          return this.page.locator(healedCandidate.selectorText);
-      }
+      return resolveSelector(healed, this.page);
     }
   }
 

@@ -5,7 +5,7 @@ export interface AXNode {
   role: string;
   name?: string;
   description?: string;
-  testId?: string; // data-testid attribute value (when present in Playwright AX snapshot)
+  testId?: string; // data-testid attribute value, when the source of the tree has it
   children?: AXNode[];
   boundingBox?: { x: number; y: number; width: number; height: number };
 }
@@ -113,45 +113,55 @@ function mapRawToAXNode(raw: RawMaybeNode): AXNode | undefined {
   return node;
 }
 
+const ARIA_LINE = /^(\s*)- (.*)$/;
+const ARIA_NODE = /^([a-z]+)(?: ("(?:[^"\\]|\\.)*"))?(?: \[[^\]]*\])*(?::.*)?$/;
+
+/** Parses the YAML that Playwright's ariaSnapshot() returns into AXNodes. */
+export function parseAriaSnapshot(yaml: string): AXNode {
+  const root: AXNode = { role: "root" };
+  const stack: { indent: number; node: AXNode }[] = [{ indent: -1, node: root }];
+
+  for (const line of yaml.split("\n")) {
+    const parts = ARIA_LINE.exec(line);
+    if (parts === null) {
+      continue;
+    }
+
+    const indent = parts[1].length;
+    // Keys with YAML special characters are wrapped in single quotes.
+    const quoted = /^'((?:[^']|'')*)'(:.*)?$/.exec(parts[2]);
+    const content =
+      quoted === null
+        ? parts[2]
+        : quoted[1].replace(/''/g, "'") + (quoted[2] ?? "");
+
+    const match = ARIA_NODE.exec(content);
+    // "text" lines are loose text and "/url" lines are properties, not elements.
+    if (match === null || match[1] === "text") {
+      continue;
+    }
+
+    const node: AXNode = { role: match[1] };
+    if (match[2] !== undefined) {
+      node.name = JSON.parse(match[2]) as string;
+    }
+
+    while (stack[stack.length - 1].indent >= indent) {
+      stack.pop();
+    }
+    const parent = stack[stack.length - 1].node;
+    (parent.children ??= []).push(node);
+    stack.push({ indent, node });
+  }
+
+  return root;
+}
+
+/** Captures the accessibility tree. It has roles and names, but no test ids. */
 export async function captureSnapshot(
   page: import("@playwright/test").Page
 ): Promise<AXNode> {
-  const accessibility = (page as unknown as {
-    accessibility: {
-      snapshot: (options: { interestingOnly: boolean }) => Promise<unknown>;
-    };
-  }).accessibility;
-
-  const snapshotRaw = await accessibility.snapshot({
-    interestingOnly: false
-  });
-
-  const mapped = mapRawToAXNode(snapshotRaw as RawMaybeNode);
-  if (mapped !== undefined) {
-    return mapped;
-  }
-
-  if (snapshotRaw !== null && typeof snapshotRaw === "object") {
-    const record = snapshotRaw as Record<string, unknown>;
-    const nodesRaw = record["nodes"];
-    if (Array.isArray(nodesRaw)) {
-      const children: AXNode[] = [];
-      for (const nodeRaw of nodesRaw) {
-        const mappedChild = mapRawToAXNode(nodeRaw as RawMaybeNode);
-        if (mappedChild !== undefined) {
-          children.push(mappedChild);
-        }
-      }
-
-      if (children.length > 0) {
-        return { role: "root", children };
-      }
-    }
-  }
-
-  throw new Error(
-    "Failed to map Playwright accessibility snapshot to AXNode (unexpected shape)"
-  );
+  return parseAriaSnapshot(await page.locator("body").ariaSnapshot());
 }
 
 export async function saveSnapshot(

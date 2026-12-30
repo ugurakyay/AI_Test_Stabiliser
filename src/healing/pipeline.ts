@@ -3,11 +3,15 @@ import { healTextLocator, type HealResult } from "./text-healer";
 import { captureSnapshot } from "../dom/snapshot";
 import { isSameElement, rankCandidates, type ScoredNode } from "../dom/scorer";
 import { suggestFix } from "../llm/client";
-import { validateSelector } from "../runtime/validator";
+import { matchesOneElement, validateSelector } from "../runtime/validator";
+import { sameWords } from "./words";
 
 const AUTO_APPLY_THRESHOLD = 0.85;
 const REVIEW_THRESHOLD = 0.65;
 const MIN_MARGIN = 0.05;
+
+const CHANGED_WORD = "a word in the name changed";
+const NOT_UNIQUE = "the healed selector does not match exactly one element";
 
 /** Why the top DOM candidate must not be applied, or null when it may be. */
 function reviewReason(
@@ -17,6 +21,9 @@ function reviewReason(
   const [top, runnerUp] = ranked;
   if (!isSameElement(top.node, candidate)) {
     return "role or accessible name differs too much from the stored locator";
+  }
+  if (!sameWords(top.node.name ?? "", candidate.nameArg ?? candidate.selectorText)) {
+    return CHANGED_WORD;
   }
   if (top.confidence < AUTO_APPLY_THRESHOLD) {
     return `confidence is below ${AUTO_APPLY_THRESHOLD}`;
@@ -39,27 +46,38 @@ export async function healLocator(
   page: import("@playwright/test").Page,
   logger: import("../reporter/healing-log").HealingLogger
 ): Promise<string | null> {
-  // 1. Fuzzy text healer (no accessibility snapshot required).
-  const bodyText = await page.locator("body").innerText().catch(() => "");
-  const newDomTexts = bodyText
-    .split(/\r?\n/g)
-    .map((t) => t.trim())
-    .filter((t) => t.length > 0)
-    .slice(0, 500);
+  // 1. Text on the page. Only for locators that target text: a role locator
+  // needs its role checked (layer 2), and a CSS selector or test id is not text.
+  if (candidate.kind === "getByText" || candidate.kind === "getByLabel") {
+    const bodyText = await page.locator("body").innerText().catch(() => "");
+    const newDomTexts = bodyText
+      .split(/\r?\n/g)
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0)
+      .slice(0, 500);
 
-  const fuzzy: HealResult = healTextLocator(candidate, newDomTexts);
-  if (fuzzy !== null && fuzzy.confidence >= 0.8) {
-    logger.log({
-      timestamp: new Date().toISOString(),
-      testFile: candidate.filePath,
-      original: candidate.selectorText,
-      healed: fuzzy.healed,
-      confidence: fuzzy.confidence,
-      strategy: fuzzy.strategy,
-      autoApplied: true
-    });
+    const fuzzy: HealResult = healTextLocator(candidate, newDomTexts);
+    if (fuzzy !== null) {
+      const healed = `page.${candidate.kind}(${JSON.stringify(fuzzy.healed)})`;
+      let reason: string | null = null;
+      if (!fuzzy.sameWords) {
+        reason = CHANGED_WORD;
+      } else if (!(await matchesOneElement(healed, page))) {
+        reason = NOT_UNIQUE;
+      }
+      logger.log({
+        timestamp: new Date().toISOString(),
+        testFile: candidate.filePath,
+        original: candidate.selectorText,
+        healed,
+        confidence: fuzzy.confidence,
+        strategy: fuzzy.strategy,
+        autoApplied: reason === null,
+        ...(reason === null ? {} : { reason })
+      });
 
-    return fuzzy.healed;
+      return reason === null ? healed : null;
+    }
   }
 
   // 2. DOM accessibility tree diffing with similarity scoring.
@@ -68,7 +86,10 @@ export async function healLocator(
   const top = ranked[0];
 
   if (top !== undefined && top.confidence >= REVIEW_THRESHOLD) {
-    const reason = reviewReason(ranked, candidate);
+    let reason = reviewReason(ranked, candidate);
+    if (reason === null && !(await matchesOneElement(top.selector, page))) {
+      reason = NOT_UNIQUE;
+    }
     logger.log({
       timestamp: new Date().toISOString(),
       testFile: candidate.filePath,

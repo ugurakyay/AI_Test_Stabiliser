@@ -1,7 +1,7 @@
 import { test, expect, jest, beforeEach } from "@jest/globals";
 import type { Page } from "@playwright/test";
 import type { TextLocatorCandidate } from "../../src/ast/ast-types";
-import type { AXNode } from "../../src/dom/snapshot";
+import { captureSnapshot, type AXNode } from "../../src/dom/snapshot";
 import { isSameElement } from "../../src/dom/scorer";
 import { healLocator } from "../../src/healing/pipeline";
 import { suggestFix } from "../../src/llm/client";
@@ -9,9 +9,15 @@ import { HealingLogger, type HealingEntry } from "../../src/reporter/healing-log
 
 jest.mock("../../src/llm/client", () => ({ suggestFix: jest.fn() }));
 jest.mock("../../src/runtime/validator", () => ({
-  validateSelector: async () => true
+  validateSelector: async () => true,
+  matchesOneElement: async () => true
 }));
 
+jest.mock("../../src/dom/snapshot", () => ({ captureSnapshot: jest.fn() }));
+
+const captureSnapshotMock = captureSnapshot as jest.MockedFunction<
+  typeof captureSnapshot
+>;
 const suggestFixMock = suggestFix as jest.MockedFunction<typeof suggestFix>;
 
 beforeEach(() => {
@@ -39,12 +45,9 @@ function button(name: string): TextLocatorCandidate {
   };
 }
 
-// innerText is empty so the fuzzy text layer never answers first.
 async function heal(name: string, children: AXNode[]) {
-  const page = {
-    locator: () => ({ innerText: async () => "" }),
-    accessibility: { snapshot: async () => ({ role: "main", children }) }
-  } as unknown as Page;
+  captureSnapshotMock.mockResolvedValue({ role: "root", children });
+  const page = {} as Page;
   const logger = new MemoryLogger();
   const healed = await healLocator(button(name), page, logger);
   return { healed, entry: logger.seen[0] };
@@ -92,11 +95,11 @@ test("exact role and name without a test id is applied", async () => {
     cancel,
     { role: "button", name: "Save" }
   ]);
-  expect(healed).toBe('page.getByRole("button", { name: "Save" })');
+  expect(healed).toBe('page.getByRole("button", { name: "Save", exact: true })');
   expect(entry.autoApplied).toBe(true);
 });
 
-test("small rewording is still applied", async () => {
+test("changed punctuation is still applied", async () => {
   const { healed } = await heal("Continue to checkout", [
     cancel,
     { role: "button", name: "Continue to check-out" }

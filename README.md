@@ -7,8 +7,8 @@ A self-healing Playwright locator system that automatically detects broken selec
 
 When a Playwright locator fails, the healing pipeline runs through four strategies in order, stopping as soon as it finds a confident fix:
 
-**Layer 1 — Fuzzy text match**
-Compares the broken selector text against all visible text nodes on the page using Levenshtein distance. If similarity is above 0.80, the fix is applied automatically.
+**Layer 1 — Text match**
+For `getByText` and `getByLabel` locators, looks for the same text on the page. It is applied automatically only when the words are the same and just the formatting changed (case, spacing, punctuation). Similar text (Levenshtein 0.80 or above) is logged for human review and not applied.
 
 **Layer 2 — DOM accessibility tree diffing**
 Captures the page's accessibility tree and scores every node against the broken locator's intent (role, name, ARIA attributes, position). A confidence above 0.85 applies automatically; between 0.65 and 0.85 it is logged for human review and **not** applied, so the test still fails.
@@ -113,6 +113,8 @@ Every healing attempt is logged here. Example entry:
 
 The system never auto-applies a fix when:
 
+- A word in the text or accessible name changed ("Enable email alerts" / "Disable email alerts")
+- The healed selector doesn't match exactly one element on the page
 - The accessibility-tree confidence is below 0.85
 - The accessibility-tree candidate has a different role, or its name similarity is below 0.6
 - Two accessibility-tree candidates have nearly equal scores (difference < 0.05)

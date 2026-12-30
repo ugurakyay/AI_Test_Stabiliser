@@ -1,9 +1,11 @@
 import { TextLocatorCandidate } from "../ast/ast-types";
+import { sameWords } from "./words";
 
 export type HealResult =
   | {
       healed: string;
       confidence: number;
+      sameWords: boolean;
       strategy: "fuzzy-text";
     }
   | null;
@@ -64,6 +66,16 @@ export function healTextLocator(
     return null;
   }
 
+  const reformatted = newDomTexts.find((text) => sameWords(text, brokenText));
+  if (reformatted !== undefined) {
+    return {
+      healed: reformatted.trim(),
+      confidence: 1,
+      sameWords: true,
+      strategy: "fuzzy-text"
+    };
+  }
+
   let bestHealed: string | null = null;
   let bestConfidence = -1;
 
@@ -94,6 +106,7 @@ export function healTextLocator(
   return {
     healed: bestHealed,
     confidence: bestConfidence,
+    sameWords: false,
     strategy: "fuzzy-text"
   };
 }
