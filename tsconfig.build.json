@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "dist",
+    "node_modules",
+    "src/ast/ast-cli.ts",
+    "src/ast/ast-extractor.ts"
+  ]
+}

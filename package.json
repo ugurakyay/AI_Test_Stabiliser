@@ -1,25 +1,57 @@
 {
-  "name": "@healerapp/agent",
-  "version": "1.0.0",
-  "description": "A self-healing Playwright locator system with AST/Dom accessibility/LLM healing and a runtime wrapper.",
+  "name": "@testmate-agent/core",
+  "version": "0.2.0",
+  "description": "Self-healing Playwright locators that never swap one action for another",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./global-setup": "./dist/runtime/global-setup.js",
+    "./global-teardown": "./dist/runtime/global-teardown.js",
+    "./package.json": "./package.json"
+  },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ugurakyay/AI_Test_Stabiliser.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ugurakyay/AI_Test_Stabiliser/issues"
+  },
+  "homepage": "https://github.com/ugurakyay/AI_Test_Stabiliser#readme",
   "scripts": {
     "test:unit": "jest --testPathPatterns=tests/unit",
     "test:e2e": "playwright test --config=playwright.config.healer.ts",
     "lint": "eslint \"src/**/*.{ts,tsx}\" \"tests/**/*.ts\" \"eslint-rules/**/*.js\" --max-warnings=0",
-    "build": "npm run lint && tsc",
-    "start": "ts-node src/index.ts",
-    "ast:extract": "ts-node src/ast/ast-cli.ts"
+    "build": "npm run lint && node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "ast:extract": "ts-node src/ast/ast-cli.ts",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm run test:unit"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "playwright",
+    "testing",
+    "self-healing",
+    "locators",
+    "e2e"
+  ],
+  "author": "Uğur Akyay",
   "license": "ISC",
+  "peerDependencies": {
+    "@playwright/test": ">=1.50.0"
+  },
   "devDependencies": {
+    "@playwright/test": "^1.50.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^25.5.0",
     "@typescript-eslint/eslint-plugin": "^8.58.0",
@@ -28,12 +60,8 @@
     "eslint-plugin-local-rules": "^3.0.2",
     "jest": "^30.3.0",
     "ts-jest": "^29.4.9",
+    "ts-morph": "^29.1.1",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.2"
-  },
-  "dependencies": {
-    "@playwright/test": "^1.50.0",
-    "playwright": "^1.50.0",
-    "ts-morph": "^29.1.1"
   }
 }

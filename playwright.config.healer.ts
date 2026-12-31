@@ -1,5 +1,4 @@
 import { defineConfig } from "@playwright/test";
-import { chromium } from "playwright";
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -10,9 +9,8 @@ export default defineConfig({
       name: "chromium",
       use: {
         browserName: "chromium",
-        launchOptions: {
-          executablePath: chromium.executablePath()
-        }
+        // Set CHROME to use an installed browser instead of Playwright's own.
+        launchOptions: { executablePath: process.env.CHROME }
       }
     }
   ]
