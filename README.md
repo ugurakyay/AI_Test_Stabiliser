@@ -14,7 +14,7 @@ For `getByText` and `getByLabel` locators, looks for the same text on the page. 
 Captures the page's accessibility tree and scores every node against the broken locator's intent (role and name). A confidence above 0.85 applies automatically; between 0.65 and 0.85 it is logged for human review and **not** applied, so the test still fails.
 
 **Layer 3 — LLM fallback**
-Optional. Sends the broken selector, the page's accessibility tree and the test context to the healer service, which asks an LLM. Nothing is sent unless the `HEALER_*` variables below are set. The suggested selector is validated against the live DOM before being accepted. LLM results always require human review: they are logged, never applied.
+Optional. Sends the broken selector, the page's accessibility tree and the test context to the healer service, which asks an LLM. Nothing is sent unless all the `HEALER_*` variables below are set. The suggested selector is validated against the live DOM before being accepted. LLM results always require human review: they are logged, never applied.
 
 **Layer 4 — Manual**
 If nothing works, the failure is logged to `healing-report.json` with `strategy: "manual"` so you can find and fix it yourself.
@@ -173,13 +173,13 @@ src/
 ---
 ## Environment variables
 
-All of them are for the optional healer service. Without the first three, nothing is sent and the LLM layer is skipped; the other layers still work.
+All of them are for the optional healer service. Unless all four are set, nothing is sent and the LLM layer is skipped; the other layers still work.
 
 | Variable | Description |
 |---|---|
 | `HEALER_SERVICE_TOKEN` | Service token |
 | `HEALER_TENANT_ID` | Tenant ID |
 | `HEALER_PROJECT_ID` | Project ID |
-| `HEALER_API_BASE` | Service address, `https://api.healerapp.io/v1` by default |
+| `HEALER_API_BASE` | Address of your healer service. There is no default |
 
 With them set, every healing decision is also reported to the service.

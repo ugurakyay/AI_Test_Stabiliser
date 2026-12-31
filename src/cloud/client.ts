@@ -1,7 +1,14 @@
 import type { HealingEntry } from "../reporter/healing-log";
 
-const BASE: string =
-  process.env.HEALER_API_BASE ?? "https://api.healerapp.io/v1";
+// There is no default address: page content and the token must only go to a
+// service that the user has chosen.
+function serviceUrl(path: string): string {
+  const base = process.env.HEALER_API_BASE;
+  if (!base) {
+    throw new Error("Missing required env var: HEALER_API_BASE");
+  }
+  return `${base.replace(/\/+$/, "")}/${path}`;
+}
 
 function getHeaders(): Record<string, string> {
   const token = process.env.HEALER_SERVICE_TOKEN;
@@ -50,7 +57,7 @@ export async function reportHealing(entry: HealingEntry): Promise<void> {
   // fire and forget — never crash the test run
   try {
     const payload = toCloudPayload(entry);
-    await fetch(`${BASE}/healing-events`, {
+    await fetch(serviceUrl("healing-events"), {
       method: "POST",
       headers: getHeaders(),
       body: JSON.stringify(payload),
@@ -67,7 +74,7 @@ export async function fetchSuggestion(
   context: string
 ): Promise<{ healed: string; confidence: number } | null> {
   try {
-    const res = await fetch(`${BASE}/suggest`, {
+    const res = await fetch(serviceUrl("suggest"), {
       method: "POST",
       headers: getHeaders(),
       body: JSON.stringify({ broken, snapshot, context }),
