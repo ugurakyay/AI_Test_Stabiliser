@@ -1,4 +1,6 @@
-## playwright-healer
+# @testmate-agent/core
+
+[Türkçe](https://github.com/ugurakyay/AI_Test_Stabiliser/blob/main/docs/README.tr.md)
 
 A self-healing Playwright locator system that automatically detects broken selectors and repairs them using a four-layer strategy: fuzzy text matching, DOM accessibility tree diffing, an optional LLM suggestion, and a runtime wrapper that ties everything together.
 
@@ -25,7 +27,7 @@ Every healing decision — successful or not — is written to `healing-report.j
 ## Installation
 
 ```bash
-npm install
+npm install -D @testmate-agent/core @playwright/test
 npx playwright install chromium
 ```
 
@@ -38,13 +40,13 @@ Replace the Playwright import in your test files with the healer fixture:
 import { test, expect } from '@playwright/test'
 
 // After
-import { test, expect } from './src/runtime/fixture'
+import { test, expect } from '@testmate-agent/core'
 ```
 
 Then use `healingPage` instead of `page` for any locator you want self-healing on:
 
 ```typescript
-import { test, expect } from './src/runtime/fixture'
+import { test, expect } from '@testmate-agent/core'
 
 test('login flow', async ({ healingPage }) => {
   await healingPage.goto('https://myapp.com/login')
@@ -62,10 +64,21 @@ test('login flow', async ({ healingPage }) => {
 
 Only locators with text can be healed: `getByRole` with a name, `getByText` and `getByLabel`. When a CSS selector, test id, placeholder, alt text or title breaks, it is logged for you to fix.
 
-At the end of each test, `healing-report.json` is updated automatically. The global setup in `playwright.config.healer.ts` starts every run with a new report, and the global teardown fails the run when a locator needs review.
+At the end of each test, `healing-report.json` is updated automatically.
+
+Both steps are optional, but recommended. Add them to `playwright.config.ts` to start every run with a new report and to fail the run when a locator needs review:
+
+```typescript
+export default defineConfig({
+  globalSetup: require.resolve('@testmate-agent/core/global-setup'),
+  globalTeardown: require.resolve('@testmate-agent/core/global-teardown')
+})
+```
+
+In an ES module project (`"type": "module"`), use `fileURLToPath(import.meta.resolve('…'))` from `node:url` instead of `require.resolve('…')`.
 
 ---
-## Running tests
+## Running this project's own tests
 
 ```bash
 # Unit tests (no browser required)
@@ -123,7 +136,7 @@ Planned, **not implemented yet**:
 ---
 ## ESLint rule
 
-A custom ESLint rule blocks brittle CSS selectors at write time:
+In this repository, a custom ESLint rule blocks brittle CSS selectors at write time. It is not part of the npm package:
 
 ```typescript
 // This triggers an ESLint error

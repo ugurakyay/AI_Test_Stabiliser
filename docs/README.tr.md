@@ -1,4 +1,6 @@
-# playwright-healer
+# @testmate-agent/core
+
+[English](../README.md)
 
 Kırılan Playwright selector'larını otomatik olarak tespit eden ve onaran bir sistem. Dört katmanlı bir strateji kullanır: bulanık metin eşleştirme, DOM erişilebilirlik ağacı karşılaştırması, isteğe bağlı LLM önerisi ve bunları bir araya getiren bir runtime sarmalayıcı.
 
@@ -25,7 +27,7 @@ Her healing kararı — başarılı olsun ya da olmasın — bir güven skoru, s
 ## Kurulum
 
 ```bash
-npm install
+npm install -D @testmate-agent/core @playwright/test
 npx playwright install chromium
 ```
 
@@ -39,13 +41,13 @@ Test dosyalarınızdaki Playwright importunu healer fixture'ı ile değiştirin:
 import { test, expect } from '@playwright/test'
 
 // Sonra
-import { test, expect } from './src/runtime/fixture'
+import { test, expect } from '@testmate-agent/core'
 ```
 
 Ardından self-healing istediğiniz locator'lar için `page` yerine `healingPage` kullanın:
 
 ```typescript
-import { test, expect } from './src/runtime/fixture'
+import { test, expect } from '@testmate-agent/core'
 
 test('giriş akışı', async ({ healingPage }) => {
   await healingPage.goto('https://uygulamam.com/giris')
@@ -63,10 +65,21 @@ test('giriş akışı', async ({ healingPage }) => {
 
 Yalnızca metni olan locator'lar onarılabilir: isimli `getByRole`, `getByText` ve `getByLabel`. Kırılan CSS selector, test id, placeholder, alt metin veya title, sizin düzeltmeniz için kaydedilir.
 
-Her testin sonunda `healing-report.json` otomatik olarak güncellenir. `playwright.config.healer.ts` içindeki global kurulum her koşuya yeni bir raporla başlar; inceleme bekleyen locator varsa global kapanış adımı koşuyu başarısız sayar.
+Her testin sonunda `healing-report.json` otomatik olarak güncellenir.
+
+İki adım da isteğe bağlıdır ama önerilir. Her koşuya yeni bir raporla başlamak ve inceleme bekleyen locator varsa koşuyu başarısız saymak için bunları `playwright.config.ts` dosyasına ekleyin:
+
+```typescript
+export default defineConfig({
+  globalSetup: require.resolve('@testmate-agent/core/global-setup'),
+  globalTeardown: require.resolve('@testmate-agent/core/global-teardown')
+})
+```
+
+ES modülü projelerinde (`"type": "module"`) `require.resolve('…')` yerine `node:url` içindeki `fileURLToPath` ile `fileURLToPath(import.meta.resolve('…'))` kullanın.
 
 ---
-## Testleri çalıştırma
+## Bu projenin kendi testlerini çalıştırma
 
 ```bash
 # Birim testler (tarayıcı gerekmez)
@@ -124,7 +137,7 @@ Planlanan, **henüz uygulanmamış** kurallar:
 ---
 ## ESLint kuralı
 
-Özel bir ESLint kuralı, kırılgan CSS selector kullanımını yazım aşamasında engeller:
+Bu depoda özel bir ESLint kuralı, kırılgan CSS selector kullanımını yazım aşamasında engeller. npm paketine dahil değildir:
 
 ```typescript
 // Bu ESLint hatası verir
