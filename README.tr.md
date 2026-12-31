@@ -14,7 +14,7 @@ Bir Playwright locator başarısız olduğunda, healing pipeline dört stratejiy
 Sayfanın erişilebilirlik ağacını yakalar ve her düğümü kırılan locator'ın amacına (rol ve isim) göre puanlar. Güven skoru 0.85'in üzerindeyse otomatik uygulanır; 0.65 ile 0.85 arasındaysa insan incelemesi için kaydedilir ama **uygulanmaz**; test yine başarısız olur.
 
 **Katman 3 — LLM desteği**
-İsteğe bağlıdır. Kırılan selector'ı, sayfanın erişilebilirlik ağacını ve test bağlamını healer servisine gönderir; servis bir LLM'e sorar. Aşağıdaki `HEALER_*` değişkenleri ayarlanmadıysa hiçbir şey gönderilmez. Önerilen selector kabul edilmeden önce canlı DOM'da doğrulanır. LLM sonuçları her zaman insan incelemesi gerektirir: kaydedilir, uygulanmaz.
+İsteğe bağlıdır. Kırılan selector'ı, sayfanın erişilebilirlik ağacını ve test bağlamını healer servisine gönderir; servis bir LLM'e sorar. Aşağıdaki `HEALER_*` değişkenlerinin hepsi ayarlanmadıysa hiçbir şey gönderilmez. Önerilen selector kabul edilmeden önce canlı DOM'da doğrulanır. LLM sonuçları her zaman insan incelemesi gerektirir: kaydedilir, uygulanmaz.
 
 **Katman 4 — Manuel**
 Hiçbir şey işe yaramazsa, hata `healing-report.json` dosyasına `strategy: "manual"` olarak kaydedilir; böylece kendiniz bulup düzeltebilirsiniz.
@@ -174,13 +174,13 @@ src/
 ---
 ## Ortam değişkenleri
 
-Hepsi isteğe bağlı healer servisi içindir. İlk üçü yoksa hiçbir şey gönderilmez ve LLM katmanı atlanır; diğer katmanlar çalışmaya devam eder.
+Hepsi isteğe bağlı healer servisi içindir. Dördü de ayarlanmadıysa hiçbir şey gönderilmez ve LLM katmanı atlanır; diğer katmanlar çalışmaya devam eder.
 
 | Değişken | Açıklama |
 |---|---|
 | `HEALER_SERVICE_TOKEN` | Servis anahtarı |
 | `HEALER_TENANT_ID` | Kiracı kimliği |
 | `HEALER_PROJECT_ID` | Proje kimliği |
-| `HEALER_API_BASE` | Servis adresi, varsayılan `https://api.healerapp.io/v1` |
+| `HEALER_API_BASE` | Healer servisinizin adresi. Varsayılanı yoktur |
 
 Ayarlandıklarında her healing kararı da servise bildirilir.
