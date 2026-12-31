@@ -7,8 +7,8 @@ Kırılan Playwright selector'larını otomatik olarak tespit eden ve onaran bir
 
 Bir Playwright locator başarısız olduğunda, healing pipeline dört stratejiyi sırayla dener ve yeterince güvenilir bir düzeltme bulur bulur bulur durur:
 
-**Katman 1 — Bulanık metin eşleştirme**
-Kırılan selector metnini sayfadaki tüm görünür metin düğümleriyle Levenshtein mesafesi kullanarak karşılaştırır. Benzerlik 0.80'in üzerindeyse düzeltme otomatik olarak uygulanır.
+**Katman 1 — Metin eşleştirme**
+`getByText` ve `getByLabel` locator'ları için aynı metni sayfada arar. Yalnızca kelimeler aynıysa ve sadece biçim değiştiyse (büyük/küçük harf, boşluk, noktalama) otomatik uygulanır. Benzer metin (Levenshtein 0.80 ve üzeri) insan incelemesi için kaydedilir, uygulanmaz.
 
 **Katman 2 — DOM erişilebilirlik ağacı karşılaştırması**
 Sayfanın erişilebilirlik ağacını yakalar ve her düğümü kırılan locator'ın amacına (rol, isim, ARIA öznitelikleri, konum) göre puanlar. Güven skoru 0.85'in üzerindeyse otomatik uygulanır; 0.65 ile 0.85 arasındaysa insan incelemesi için kaydedilir ama **uygulanmaz**; test yine başarısız olur.
@@ -114,6 +114,8 @@ Her healing denemesi buraya kaydedilir. Örnek kayıt:
 
 Sistem aşağıdaki durumlarda düzeltmeyi otomatik olarak uygulamaz:
 
+- Metindeki veya erişilebilir isimdeki bir kelime değiştiyse ("Enable email alerts" / "Disable email alerts")
+- Yeni selector sayfada tam olarak bir öğeyle eşleşmiyorsa
 - Erişilebilirlik ağacı güven skoru 0.85'in altındaysa
 - Erişilebilirlik ağacı adayının rolü farklıysa veya isim benzerliği 0.6'nın altındaysa
 - Erişilebilirlik ağacındaki iki aday neredeyse eşit puana sahipse (fark < 0.05)

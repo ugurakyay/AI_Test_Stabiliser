@@ -4,8 +4,7 @@ export async function validateSelector(
 ): Promise<boolean> {
   const timeoutMs = 1500;
 
-  const parsed = parseSelectorToLocator(selector, page);
-  const loc = parsed.locator;
+  const loc = resolveSelector(selector, page);
 
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -20,77 +19,93 @@ export async function validateSelector(
   return false;
 }
 
-function parseSelectorToLocator(
+/** True when the selector, used exactly as the wrapper uses it, finds one element. */
+export async function matchesOneElement(
   selector: string,
   page: import("@playwright/test").Page
-): { locator: ReturnType<typeof page.locator> } {
+): Promise<boolean> {
+  return (await resolveSelector(selector, page).count()) === 1;
+}
+
+// Healed selectors quote text with JSON.stringify; undo its escapes.
+function unescape(text: string): string {
+  return text.replace(/\\(["'`\\])/g, "$1");
+}
+
+/** Turns a selector string such as `page.getByText("Save")` into a locator. */
+export function resolveSelector(
+  selector: string,
+  page: import("@playwright/test").Page
+): import("@playwright/test").Locator {
   const trimmed = selector.trim();
 
   const tryGetByRole = (): ReturnType<typeof page.getByRole> | null => {
     const m = trimmed.match(
-      /^page\.getByRole\(\s*(['"`])([\s\S]*?)\1\s*,\s*\{\s*[\s\S]*?\bname\s*:\s*(['"`])([\s\S]*?)\3[\s\S]*?\}\s*\)\s*$/
+      /^(?:page\.)?getByRole\(\s*(['"`])([\s\S]*?)\1\s*,\s*\{\s*[\s\S]*?\bname\s*:\s*(['"`])((?:\\[\s\S]|(?!\3)[^\\])*)\3[\s\S]*?\}\s*\)\s*$/
     );
     if (!m) {
       return null;
     }
 
     const role = m[2];
-    const name = m[4];
+    const name = unescape(m[4]);
+    const exact = /\bexact\s*:\s*true\s*,?\s*\}\s*\)$/.test(trimmed);
     return page.getByRole(role as Parameters<typeof page.getByRole>[0], {
-      name
+      name,
+      exact
     });
   };
 
   const tryGetByTestId = (): ReturnType<typeof page.getByTestId> | null => {
     const m = trimmed.match(
-      /^page\.getByTestId\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
+      /^(?:page\.)?getByTestId\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
     );
     if (!m) {
       return null;
     }
-    return page.getByTestId(m[2]);
+    return page.getByTestId(unescape(m[2]));
   };
 
   const tryGetByText = (): ReturnType<typeof page.getByText> | null => {
     const m = trimmed.match(
-      /^page\.getByText\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
+      /^(?:page\.)?getByText\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
     );
     if (!m) {
       return null;
     }
-    return page.getByText(m[2]);
+    return page.getByText(unescape(m[2]));
   };
 
   const tryGetByLabel = (): ReturnType<typeof page.getByLabel> | null => {
     const m = trimmed.match(
-      /^page\.getByLabel\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
+      /^(?:page\.)?getByLabel\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
     );
     if (!m) {
       return null;
     }
-    return page.getByLabel(m[2]);
+    return page.getByLabel(unescape(m[2]));
   };
 
   const byRole = tryGetByRole();
   if (byRole !== null) {
-    return { locator: byRole };
+    return byRole;
   }
 
   const byTestId = tryGetByTestId();
   if (byTestId !== null) {
-    return { locator: byTestId };
+    return byTestId;
   }
 
   const byLabel = tryGetByLabel();
   if (byLabel !== null) {
-    return { locator: byLabel };
+    return byLabel;
   }
 
   const byText = tryGetByText();
   if (byText !== null) {
-    return { locator: byText };
+    return byText;
   }
 
-  return { locator: page.locator(selector) };
+  return page.locator(selector);
 }
 

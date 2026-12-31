@@ -18,6 +18,7 @@ test("fuzzy healer finds close match", () => {
     throw new Error("expected non-null result");
   }
   expect(result.healed).toBe("Submit");
+  expect(result.sameWords).toBe(false);
   expect(result.confidence).toBeGreaterThan(0.8);
 });
 
