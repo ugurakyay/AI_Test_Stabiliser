@@ -25,22 +25,18 @@ export class SelfHealingPage {
   }
 
   async smartLocator(selector: string): Promise<Locator> {
+    const original = resolveSelector(selector, this.page);
     try {
-      const loc = this.page.locator(selector);
-      await loc.waitFor({ timeout: 2000 });
-      return loc;
+      await original.waitFor({ timeout: 2000 });
+      return original;
     } catch {
       const candidate = extractLocatorsFromString(selector);
       if (candidate === null) {
-        return this.page.locator(selector);
+        return original;
       }
 
       const healed = await healLocator(candidate, this.page, this.logger);
-      if (healed === null) {
-        return this.page.locator(selector);
-      }
-
-      return resolveSelector(healed, this.page);
+      return healed === null ? original : resolveSelector(healed, this.page);
     }
   }
 

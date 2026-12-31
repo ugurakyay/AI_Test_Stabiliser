@@ -41,7 +41,7 @@ export function resolveSelector(
 
   const tryGetByRole = (): ReturnType<typeof page.getByRole> | null => {
     const m = trimmed.match(
-      /^page\.getByRole\(\s*(['"`])([\s\S]*?)\1\s*,\s*\{\s*[\s\S]*?\bname\s*:\s*(['"`])((?:\\[\s\S]|(?!\3)[^\\])*)\3[\s\S]*?\}\s*\)\s*$/
+      /^(?:page\.)?getByRole\(\s*(['"`])([\s\S]*?)\1\s*,\s*\{\s*[\s\S]*?\bname\s*:\s*(['"`])((?:\\[\s\S]|(?!\3)[^\\])*)\3[\s\S]*?\}\s*\)\s*$/
     );
     if (!m) {
       return null;
@@ -58,7 +58,7 @@ export function resolveSelector(
 
   const tryGetByTestId = (): ReturnType<typeof page.getByTestId> | null => {
     const m = trimmed.match(
-      /^page\.getByTestId\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
+      /^(?:page\.)?getByTestId\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
     );
     if (!m) {
       return null;
@@ -68,7 +68,7 @@ export function resolveSelector(
 
   const tryGetByText = (): ReturnType<typeof page.getByText> | null => {
     const m = trimmed.match(
-      /^page\.getByText\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
+      /^(?:page\.)?getByText\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
     );
     if (!m) {
       return null;
@@ -78,7 +78,7 @@ export function resolveSelector(
 
   const tryGetByLabel = (): ReturnType<typeof page.getByLabel> | null => {
     const m = trimmed.match(
-      /^page\.getByLabel\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
+      /^(?:page\.)?getByLabel\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
     );
     if (!m) {
       return null;

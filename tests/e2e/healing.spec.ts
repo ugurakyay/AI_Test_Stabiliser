@@ -16,7 +16,7 @@ async function heal(page: Page, info: TestInfo, html: string, selector: string) 
   return { locator, entry };
 }
 
-// When nothing is healed the wrapper returns the original, unusable selector.
+// When nothing is healed the wrapper returns the original locator, which finds nothing.
 const clicks = (locator: { click(o: object): Promise<void> }) =>
   locator.click({ timeout: 500 }).then(() => true, () => false);
 
@@ -63,6 +63,7 @@ for (const selector of [
   test(`Enable does not become Disable: ${selector}`, async ({ page }, info) => {
     const { locator, entry } = await heal(page, info, page1("Disable email alerts"), selector);
     expect(entry.autoApplied).toBe(false);
+    expect(await locator.count()).toBe(0);
     expect(await clicks(locator)).toBe(false);
     expect(await page.title()).toBe("");
   });
@@ -82,7 +83,7 @@ for (const selector of [
 
 test("quotes in a label survive healing", async ({ page }, info) => {
   const { locator, entry } = await heal(
-    page, info, page1('Say "hi"', "Say"), `page.getByRole("button", { name: 'Say "hi"' })`
+    page, info, page1('Say "hi" to every-one', "Say"), `page.getByRole("button", { name: 'Say "hi" to everyone' })`
   );
   expect(entry.autoApplied).toBe(true);
   expect(await clicks(locator)).toBe(true);
@@ -93,4 +94,13 @@ test("text found more than once goes to review", async ({ page }, info) => {
     page, info, page1("Check-out", "Check-out"), 'page.getByText("Checkout")'
   );
   expect(entry).toMatchObject({ autoApplied: false, reason: expect.stringContaining("exactly one") });
+});
+
+test("a getBy selector that still works is used as it is", async ({ page }) => {
+  await page.setContent(page1("Cancel", "Save"));
+  const healing = new SelfHealingPage(page);
+  for (const prefix of ["", "page."]) {
+    const locator = await healing.smartLocator(`${prefix}getByRole("button", { name: "Save" })`);
+    expect(await locator.textContent()).toBe("Save");
+  }
 });
