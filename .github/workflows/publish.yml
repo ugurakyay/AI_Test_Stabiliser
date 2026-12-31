@@ -29,4 +29,5 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       # Also runs the unit tests, lint and build.
-      - run: npm publish
+      # Verbose, because npm reports a failed Trusted Publisher sign-in only there.
+      - run: npm publish --loglevel=verbose
