@@ -57,8 +57,11 @@ export default async function globalTeardown(): Promise<void> {
     { total, autoApplied: autoAppliedCount, needsReview: needsReviewCount }
   ]);
 
-  if (entries.some((e) => e.autoApplied === false)) {
-    process.exitCode = 1;
+  // Playwright sets its own exit code, so only an error makes the run fail.
+  if (needsReviewCount > 0) {
+    throw new Error(
+      `${needsReviewCount} locator(s) need review, see healing-report.json`
+    );
   }
 }
 

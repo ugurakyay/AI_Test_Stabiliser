@@ -49,19 +49,13 @@ function toCloudPayload(entry: HealingEntry): CloudHealingEventsPayload {
 export async function reportHealing(entry: HealingEntry): Promise<void> {
   // fire and forget — never crash the test run
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3000);
-
     const payload = toCloudPayload(entry);
-
     await fetch(`${BASE}/healing-events`, {
       method: "POST",
       headers: getHeaders(),
       body: JSON.stringify(payload),
-      signal: controller.signal
+      signal: AbortSignal.timeout(3000)
     });
-
-    clearTimeout(timeout);
   } catch {
     // swallow silently
   }
@@ -73,24 +67,22 @@ export async function fetchSuggestion(
   context: string
 ): Promise<{ healed: string; confidence: number } | null> {
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
-
     const res = await fetch(`${BASE}/suggest`, {
       method: "POST",
       headers: getHeaders(),
       body: JSON.stringify({ broken, snapshot, context }),
-      signal: controller.signal
+      signal: AbortSignal.timeout(10000)
     });
-
-    clearTimeout(timeout);
     if (!res.ok) return null;
 
     const data = (await res.json()) as unknown;
     const record = data as { healed?: unknown; confidence?: unknown };
     if (typeof record.healed !== "string") return null;
-    if (typeof record.confidence !== "number") return null;
-    return { healed: record.healed, confidence: record.confidence };
+    const { confidence } = record;
+    if (typeof confidence !== "number" || !(confidence >= 0 && confidence <= 1)) {
+      return null;
+    }
+    return { healed: record.healed, confidence };
   } catch {
     return null;
   }

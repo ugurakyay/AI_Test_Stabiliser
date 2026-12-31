@@ -1,111 +1,59 @@
+import type { Locator, Page } from "@playwright/test";
+import { parseSelector } from "../ast/selector-string";
+
+/** True when the selector can be read and finds at least one element. */
 export async function validateSelector(
   selector: string,
-  page: import("@playwright/test").Page
+  page: Page
 ): Promise<boolean> {
-  const timeoutMs = 1500;
-
-  const loc = resolveSelector(selector, page);
-
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const count = await loc.count();
-    if (count >= 1) {
-      return true;
-    }
-
-    await page.waitForTimeout(100);
+  try {
+    await resolveSelector(selector, page)
+      .first()
+      .waitFor({ state: "attached", timeout: 1500 });
+    return true;
+  } catch {
+    return false;
   }
-
-  return false;
 }
 
 /** True when the selector, used exactly as the wrapper uses it, finds one element. */
 export async function matchesOneElement(
   selector: string,
-  page: import("@playwright/test").Page
+  page: Page
 ): Promise<boolean> {
   return (await resolveSelector(selector, page).count()) === 1;
 }
 
-// Healed selectors quote text with JSON.stringify; undo its escapes.
-function unescape(text: string): string {
-  return text.replace(/\\(["'`\\])/g, "$1");
+/**
+ * Turns a selector string such as `page.getByText("Save")` or plain CSS into a
+ * locator. Throws for a getBy call that can't be read.
+ */
+export function resolveSelector(selector: string, page: Page): Locator {
+  const parsed = parseSelector(selector);
+  if (parsed === null) {
+    return page.locator(selector);
+  }
+
+  const { method, text, options } = parsed;
+  switch (method) {
+    case "getByRole":
+      return page.getByRole(
+        text as Parameters<Page["getByRole"]>[0],
+        options as Parameters<Page["getByRole"]>[1]
+      );
+    case "getByText":
+      return page.getByText(text, options);
+    case "getByLabel":
+      return page.getByLabel(text, options);
+    case "getByPlaceholder":
+      return page.getByPlaceholder(text, options);
+    case "getByAltText":
+      return page.getByAltText(text, options);
+    case "getByTitle":
+      return page.getByTitle(text, options);
+    case "getByTestId":
+      return page.getByTestId(text);
+    default:
+      return page.locator(text);
+  }
 }
-
-/** Turns a selector string such as `page.getByText("Save")` into a locator. */
-export function resolveSelector(
-  selector: string,
-  page: import("@playwright/test").Page
-): import("@playwright/test").Locator {
-  const trimmed = selector.trim();
-
-  const tryGetByRole = (): ReturnType<typeof page.getByRole> | null => {
-    const m = trimmed.match(
-      /^(?:page\.)?getByRole\(\s*(['"`])([\s\S]*?)\1\s*,\s*\{\s*[\s\S]*?\bname\s*:\s*(['"`])((?:\\[\s\S]|(?!\3)[^\\])*)\3[\s\S]*?\}\s*\)\s*$/
-    );
-    if (!m) {
-      return null;
-    }
-
-    const role = m[2];
-    const name = unescape(m[4]);
-    const exact = /\bexact\s*:\s*true\s*,?\s*\}\s*\)$/.test(trimmed);
-    return page.getByRole(role as Parameters<typeof page.getByRole>[0], {
-      name,
-      exact
-    });
-  };
-
-  const tryGetByTestId = (): ReturnType<typeof page.getByTestId> | null => {
-    const m = trimmed.match(
-      /^(?:page\.)?getByTestId\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
-    );
-    if (!m) {
-      return null;
-    }
-    return page.getByTestId(unescape(m[2]));
-  };
-
-  const tryGetByText = (): ReturnType<typeof page.getByText> | null => {
-    const m = trimmed.match(
-      /^(?:page\.)?getByText\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
-    );
-    if (!m) {
-      return null;
-    }
-    return page.getByText(unescape(m[2]));
-  };
-
-  const tryGetByLabel = (): ReturnType<typeof page.getByLabel> | null => {
-    const m = trimmed.match(
-      /^(?:page\.)?getByLabel\(\s*(['"`])([\s\S]*?)\1\s*\)\s*$/
-    );
-    if (!m) {
-      return null;
-    }
-    return page.getByLabel(unescape(m[2]));
-  };
-
-  const byRole = tryGetByRole();
-  if (byRole !== null) {
-    return byRole;
-  }
-
-  const byTestId = tryGetByTestId();
-  if (byTestId !== null) {
-    return byTestId;
-  }
-
-  const byLabel = tryGetByLabel();
-  if (byLabel !== null) {
-    return byLabel;
-  }
-
-  const byText = tryGetByText();
-  if (byText !== null) {
-    return byText;
-  }
-
-  return page.locator(selector);
-}
-
