@@ -15,6 +15,8 @@ export interface TextLocatorCandidate {
   readonly context: string;
   readonly roleArg?: string;
   readonly nameArg?: string;
+  /** Role options other than name and exact, such as `checked` or `level`. */
+  readonly roleOptions?: Readonly<Record<string, string | number | boolean>>;
 }
 
 export interface AstExtractionResult {

@@ -99,12 +99,16 @@ test("exact role and name without a test id is applied", async () => {
   expect(entry.autoApplied).toBe(true);
 });
 
-test("changed punctuation is still applied", async () => {
-  const { healed } = await heal("Continue to checkout", [
-    cancel,
-    { role: "button", name: "Continue to check-out" }
-  ]);
-  expect(healed).toContain("Continue to check-out");
+test("changed punctuation is still applied, also on a short name", async () => {
+  const { healed } = await heal("Save…", [cancel, { role: "button", name: "Save" }]);
+  expect(healed).toContain('"Save"');
+});
+
+test("a page that can't be read is logged and does not throw", async () => {
+  captureSnapshotMock.mockRejectedValueOnce(new Error("page closed"));
+  const logger = new MemoryLogger();
+  expect(await healLocator(button("Save"), {} as Page, logger)).toBeNull();
+  expect(logger.seen[0]).toMatchObject({ strategy: "manual", autoApplied: false });
 });
 
 test("two equal candidates go to review", async () => {

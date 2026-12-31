@@ -1,4 +1,5 @@
 import { test as base } from "@playwright/test";
+import * as path from "node:path";
 import { SelfHealingPage } from "./SelfHealingPage";
 
 type HealerFixtures = {
@@ -6,8 +7,12 @@ type HealerFixtures = {
 };
 
 export const test = base.extend<HealerFixtures>({
-  healingPage: async ({ page }, use) => {
-    const healingPage = new SelfHealingPage(page);
+  healingPage: async ({ page }, use, testInfo) => {
+    const healingPage = new SelfHealingPage(
+      page,
+      undefined,
+      path.relative(process.cwd(), testInfo.file)
+    );
     await use(healingPage);
     await healingPage.flush();
   }

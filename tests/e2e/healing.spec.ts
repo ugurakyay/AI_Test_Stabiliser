@@ -70,20 +70,20 @@ for (const selector of [
 }
 
 for (const selector of [
-  'page.getByText("Continue to checkout")',
-  'page.getByRole("button", { name: "Continue to checkout" })'
+  'page.getByText("Continue to checkout…")',
+  'page.getByRole("button", { name: "Continue to checkout…" })'
 ]) {
   test(`a reformatted label is healed and clicked: ${selector}`, async ({ page }, info) => {
-    const { locator, entry } = await heal(page, info, page1("Cancel", "Continue to check-out"), selector);
+    const { locator, entry } = await heal(page, info, page1("Cancel", "Continue to checkout"), selector);
     expect(entry.autoApplied).toBe(true);
     expect(await clicks(locator)).toBe(true);
-    expect(await page.title()).toBe("Continue to check-out");
+    expect(await page.title()).toBe("Continue to checkout");
   });
 }
 
 test("quotes in a label survive healing", async ({ page }, info) => {
   const { locator, entry } = await heal(
-    page, info, page1('Say "hi" to every-one', "Say"), `page.getByRole("button", { name: 'Say "hi" to everyone' })`
+    page, info, page1('Say "hi"', "Say"), `page.getByRole("button", { name: 'Say "hi"…' })`
   );
   expect(entry.autoApplied).toBe(true);
   expect(await clicks(locator)).toBe(true);
@@ -91,7 +91,7 @@ test("quotes in a label survive healing", async ({ page }, info) => {
 
 test("text found more than once goes to review", async ({ page }, info) => {
   const { entry } = await heal(
-    page, info, page1("Check-out", "Check-out"), 'page.getByText("Checkout")'
+    page, info, page1("Checkout", "Checkout"), 'page.getByText("Checkout…")'
   );
   expect(entry).toMatchObject({ autoApplied: false, reason: expect.stringContaining("exactly one") });
 });
@@ -103,4 +103,51 @@ test("a getBy selector that still works is used as it is", async ({ page }) => {
     const locator = await healing.smartLocator(`${prefix}getByRole("button", { name: "Save" })`);
     expect(await locator.textContent()).toBe("Save");
   }
+});
+
+for (const [stored, shown] of [
+  ["Blood type A-", "Blood type A"],
+  ["Allow 10² rows", "Allow 102 rows"],
+  ["Resign", "Re-sign"]
+]) {
+  test(`${stored} does not become ${shown}`, async ({ page }, info) => {
+    const { locator, entry } = await heal(page, info, page1(shown), `getByText("${stored}")`);
+    expect(entry.autoApplied).toBe(false);
+    expect(await locator.count()).toBe(0);
+  });
+}
+
+test("options and a role without a name work", async ({ page }) => {
+  await page.setContent(page1("Save") + '<input placeholder="Search">');
+  const healing = new SelfHealingPage(page);
+  for (const selector of [
+    'page.getByText("Save", { exact: true })',
+    'page.getByRole("button")',
+    'getByPlaceholder("Search")'
+  ]) {
+    expect(await (await healing.smartLocator(selector)).count()).toBe(1);
+  }
+});
+
+test("a locator that matches several elements is not healed", async ({ page }, info) => {
+  const { locator, entry } = await heal(
+    page, info, page1("Delete account", "Delete"), 'getByRole("button", { name: "Delete" })'
+  );
+  expect(entry).toMatchObject({ autoApplied: false, reason: "the locator matches 2 elements" });
+  expect(await clicks(locator)).toBe(false);
+});
+
+test("a hidden element is waited for, not healed", async ({ page }) => {
+  await page.setContent('<p id="a" hidden>Done</p><p>Done!</p>');
+  const locator = await new SelfHealingPage(page).smartLocator("#a");
+  expect(await locator.getAttribute("id")).toBe("a");
+});
+
+test("a changed state is not healed away", async ({ page }, info) => {
+  const { locator, entry } = await heal(
+    page, info, '<input type="checkbox" aria-label="Email alerts">',
+    'getByRole("checkbox", { name: "Email alerts", checked: true })'
+  );
+  expect(entry.autoApplied).toBe(false);
+  expect(await locator.count()).toBe(0);
 });

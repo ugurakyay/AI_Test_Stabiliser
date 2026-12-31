@@ -6,7 +6,7 @@ function main(): void {
   const projectRoot = process.cwd();
   const args = process.argv.slice(2);
 
-  const includePattern = args[0] ?? "src/**/*.ts";
+  const includePattern = args[0] ?? "tests/**/*.ts";
 
   const extractor = new AstExtractor({
     projectRoot,

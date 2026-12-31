@@ -161,7 +161,7 @@ export function parseAriaSnapshot(yaml: string): AXNode {
 export async function captureSnapshot(
   page: import("@playwright/test").Page
 ): Promise<AXNode> {
-  return parseAriaSnapshot(await page.locator("body").ariaSnapshot());
+  return parseAriaSnapshot(await page.locator("body").ariaSnapshot({ timeout: 5000 }));
 }
 
 export async function saveSnapshot(

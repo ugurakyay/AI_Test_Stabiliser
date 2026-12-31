@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { HealingLogger, type HealingEntry } from "../reporter/healing-log";
 import { healLocator } from "../healing/pipeline";
-import { extractLocatorsFromString } from "../ast/ast-extractor";
+import { extractLocatorsFromString } from "../ast/selector-string";
 import { reportHealing } from "../cloud/client";
 import { resolveSelector } from "./validator";
 
@@ -19,7 +19,8 @@ export class SelfHealingPage {
 
   constructor(
     private page: Page,
-    private outputPath = "healing-report.json"
+    private outputPath = "healing-report.json",
+    private testFile = "<runtime>"
   ) {
     this.logger = new CloudHealingLogger();
   }
@@ -30,8 +31,28 @@ export class SelfHealingPage {
       await original.waitFor({ timeout: 2000 });
       return original;
     } catch {
-      const candidate = extractLocatorsFromString(selector);
-      if (candidate === null) {
+      const extracted = extractLocatorsFromString(selector);
+      if (extracted === null) {
+        return original;
+      }
+      const candidate = { ...extracted, filePath: this.testFile };
+
+      // A locator that finds something isn't broken, so there is nothing to
+      // heal: one hidden element may still appear, and several are ambiguous.
+      const matches = await original.count().catch(() => 0);
+      if (matches > 1) {
+        this.logger.log({
+          timestamp: new Date().toISOString(),
+          testFile: candidate.filePath,
+          original: candidate.selectorText,
+          healed: null,
+          confidence: 0,
+          strategy: "manual",
+          autoApplied: false,
+          reason: `the locator matches ${matches} elements`
+        });
+      }
+      if (matches > 0) {
         return original;
       }
 

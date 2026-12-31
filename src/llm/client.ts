@@ -2,7 +2,7 @@ import { fetchSuggestion } from "../cloud/client";
 
 interface LLMHealResult {
   healed: string;
-  confidence: number; // always 0.70 — LLM suggestions get fixed confidence
+  confidence: number; // 0..1, as reported by the service
   strategy: "llm";
 }
 

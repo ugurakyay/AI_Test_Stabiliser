@@ -4,7 +4,7 @@ const localRulesPlugin = require("eslint-plugin-local-rules");
 
 module.exports = [
   {
-    files: ["src/**/*.{ts,tsx}", "eslint-rules/**/*.js"],
+    files: ["src/**/*.{ts,tsx}", "tests/**/*.ts", "eslint-rules/**/*.js"],
     languageOptions: {
       parser: tsParser,
       parserOptions: {

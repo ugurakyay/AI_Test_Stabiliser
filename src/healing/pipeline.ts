@@ -81,7 +81,21 @@ export async function healLocator(
   }
 
   // 2. DOM accessibility tree diffing with similarity scoring.
-  const snapshot = await captureSnapshot(page);
+  // The page may be navigating or closed; then the original failure is what counts.
+  const snapshot = await captureSnapshot(page).catch(() => null);
+  if (snapshot === null) {
+    logger.log({
+      timestamp: new Date().toISOString(),
+      testFile: candidate.filePath,
+      original: candidate.selectorText,
+      healed: null,
+      confidence: 0,
+      strategy: "manual",
+      autoApplied: false,
+      reason: "the accessibility tree could not be read"
+    });
+    return null;
+  }
   const ranked = rankCandidates(snapshot, candidate);
   const top = ranked[0];
 
@@ -104,7 +118,7 @@ export async function healLocator(
     return reason === null ? top.selector : null;
   }
 
-  // 3. LLM fallback using Anthropic API.
+  // 3. LLM fallback through the healer service.
   const snapshotStr = JSON.stringify(snapshot).slice(0, 6000);
   const llmResult = await suggestFix(
     candidate.selectorText,

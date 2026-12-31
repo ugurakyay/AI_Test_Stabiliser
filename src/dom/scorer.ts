@@ -1,67 +1,12 @@
 import { AXNode } from "./snapshot";
 import type { TextLocatorCandidate } from "../ast/ast-types";
 import { toPlaywrightSelector } from "./serializer";
+import { normalizeWords, sameWords, similarity } from "../healing/words";
 
 export interface ScoredNode {
   node: AXNode;
   selector: string;
   confidence: number; // 0..1
-}
-
-function levenshteinDistance(a: string, b: string): number {
-  if (a === b) {
-    return 0;
-  }
-
-  const aLen = a.length;
-  const bLen = b.length;
-
-  if (aLen === 0) {
-    return bLen;
-  }
-
-  if (bLen === 0) {
-    return aLen;
-  }
-
-  const prev: number[] = new Array(bLen + 1);
-  const curr: number[] = new Array(bLen + 1);
-
-  for (let j = 0; j <= bLen; j++) {
-    prev[j] = j;
-  }
-
-  for (let i = 1; i <= aLen; i++) {
-    curr[0] = i;
-    for (let j = 1; j <= bLen; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      const deletion = prev[j] + 1;
-      const insertion = curr[j - 1] + 1;
-      const substitution = prev[j - 1] + cost;
-      curr[j] = Math.min(deletion, insertion, substitution);
-    }
-
-    for (let j = 0; j <= bLen; j++) {
-      prev[j] = curr[j];
-    }
-  }
-
-  return prev[bLen];
-}
-
-function levenshteinSimilarity(a: string, b: string): number {
-  const left = a.trim();
-  const right = b.trim();
-  if (left.length === 0 && right.length === 0) {
-    return 1;
-  }
-  if (left.length === 0 || right.length === 0) {
-    return 0;
-  }
-
-  const distance = levenshteinDistance(left, right);
-  const denom = Math.max(left.length, right.length);
-  return denom === 0 ? 0 : 1 - distance / denom;
 }
 
 const ROLE_WEIGHT = 0.4;
@@ -72,8 +17,13 @@ const TEST_ID_WEIGHT = 0.2;
 /** Minimum name similarity for a node to count as the stored element. */
 export const NAME_SIMILARITY_FLOOR = 0.6;
 
-function normalizeText(value: string | undefined): string {
-  return (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+function normalizeRole(value: string | undefined): string {
+  return (value ?? "").trim().toLowerCase();
+}
+
+// Formatting doesn't count against a name: "Loading..." and "Loading" are equal.
+function nameSimilarity(a: string | undefined, b: string | undefined): number {
+  return similarity(normalizeWords(a ?? ""), normalizeWords(b ?? ""));
 }
 
 function storedTestId(candidate: TextLocatorCandidate): string | undefined {
@@ -90,14 +40,13 @@ export function isSameElement(
   node: AXNode,
   candidate: TextLocatorCandidate
 ): boolean {
-  const role = normalizeText(candidate.roleArg);
-  if (role.length === 0 || normalizeText(node.role) !== role) {
+  const role = normalizeRole(candidate.roleArg);
+  if (role.length === 0 || normalizeRole(node.role) !== role) {
     return false;
   }
 
-  const storedName = normalizeText(candidate.nameArg ?? candidate.selectorText);
   return (
-    levenshteinSimilarity(normalizeText(node.name), storedName) >=
+    nameSimilarity(node.name, candidate.nameArg ?? candidate.selectorText) >=
     NAME_SIMILARITY_FLOOR
   );
 }
@@ -105,18 +54,15 @@ export function isSameElement(
 function computeScore(treeNode: AXNode, candidate: TextLocatorCandidate): number {
   let score = 0;
 
-  const role = normalizeText(candidate.roleArg);
-  if (role.length > 0 && normalizeText(treeNode.role) === role) {
+  const role = normalizeRole(candidate.roleArg);
+  if (role.length > 0 && normalizeRole(treeNode.role) === role) {
     score += ROLE_WEIGHT;
   }
 
-  const nodeName = normalizeText(treeNode.name);
-  score +=
-    NAME_WEIGHT *
-    levenshteinSimilarity(nodeName, normalizeText(candidate.selectorText));
+  score += NAME_WEIGHT * nameSimilarity(treeNode.name, candidate.selectorText);
 
-  const nameArg = normalizeText(candidate.nameArg);
-  if (nameArg.length > 0 && nodeName === nameArg) {
+  const nameArg = candidate.nameArg ?? "";
+  if (sameWords(treeNode.name ?? "", nameArg)) {
     score += EXACT_NAME_WEIGHT;
   }
 
@@ -166,7 +112,7 @@ export function rankCandidates(
     const confidence = computeScore(node, candidate);
     if (confidence > 0.3) {
       const partial: ScoredNode = { node, selector: "", confidence };
-      partial.selector = toPlaywrightSelector(partial);
+      partial.selector = toPlaywrightSelector(partial, candidate.roleOptions);
       scored.push(partial);
     }
   });
